@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paperli IDE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" data-name="vs/editor/editor.main"
+    href="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/editor/editor.main.css">
+  <link rel="stylesheet" href="xterm.css">
+  <!-- Mermaid for diagram rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <!-- Marked for markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- KaTeX for LaTeX rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <!-- MathJax for LaTeX math rendering -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$','$'], ['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']], tags: 'ams' },
+      options: { skipHtmlTags: ['script','noscript','style','textarea','pre'] }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+</head>
+
+<body>
+
+  <!-- ═══ Splash Screen ═══ -->
+  <div id="splash-overlay" class="splash-overlay">
+    <span class="splash-logo">Paperli</span>
+    <span class="splash-sub">Start Your Research</span>
+    <div class="splash-bar"></div>
+  </div>
+
+  <!-- ═══ Custom Titlebar ═══ -->
+  <div id="titlebar">
+    <div class="titlebar-left">
+      <span class="titlebar-logo">Paperli</span>
+      <span class="titlebar-subtitle">IDE</span>
+    </div>
+    <div class="titlebar-center">
+      <span id="titlebar-path">No folder open</span>
+    </div>
+    <div class="titlebar-right">
+      <button class="titlebar-btn" id="btn-minimize" title="Minimize">
+        <svg width="12" height="12" viewBox="0 0 12 12">
+          <rect y="5" width="12" height="2" rx="1" fill="currentColor" />
+        </svg>
+      </button>
+      <button class="titlebar-btn" id="btn-maximize" title="Maximize">
+        <svg width="12" height="12" viewBox="0 0 12 12">
+          <rect x="1" y="1" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </button>
+      <button class="titlebar-btn titlebar-close" id="btn-close" title="Close">
+        <svg width="12" height="12" viewBox="0 0 12 12">
+          <path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ Menu Bar ═══ -->
+  <div id="menu-bar">
+    <div class="menu-item" data-menu="file">
+      <span class="menu-label">File</span>
+      <div class="menu-dropdown">
+        <button class="menu-action" data-action="open-folder"><span>Open Folder</span><kbd>Ctrl+O</kbd></button>
+        <button class="menu-action" data-action="save"><span>Save</span><kbd>Ctrl+S</kbd></button>
+        <button class="menu-action" data-action="save-all"><span>Save All</span><kbd>Ctrl+Shift+S</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="upload-pdf"><span>Upload PDF</span><kbd>Ctrl+U</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="close-tab"><span>Close Tab</span><kbd>Ctrl+W</kbd></button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="edit">
+      <span class="menu-label">Edit</span>
+      <div class="menu-dropdown">
+        <button class="menu-action" data-action="undo"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
+        <button class="menu-action" data-action="redo"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="cut"><span>Cut</span><kbd>Ctrl+X</kbd></button>
+        <button class="menu-action" data-action="copy"><span>Copy</span><kbd>Ctrl+C</kbd></button>
+        <button class="menu-action" data-action="paste"><span>Paste</span><kbd>Ctrl+V</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="find"><span>Find</span><kbd>Ctrl+F</kbd></button>
+        <button class="menu-action" data-action="replace"><span>Replace</span><kbd>Ctrl+H</kbd></button>
+        <button class="menu-action" data-action="find-in-files"><span>Find in
+            Files</span><kbd>Ctrl+Shift+F</kbd></button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="view">
+      <span class="menu-label">View</span>
+      <div class="menu-dropdown">
+        <button class="menu-action" data-action="toggle-sidebar"><span>Toggle Sidebar</span><kbd>Ctrl+B</kbd></button>
+        <button class="menu-action" data-action="toggle-terminal"><span>Toggle Terminal</span><kbd>Ctrl+`</kbd></button>
+        <button class="menu-action" data-action="toggle-ai"><span>Toggle AI Panel</span><kbd>Ctrl+J</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="toggle-minimap"><span>Toggle Minimap</span></button>
+        <button class="menu-action" data-action="toggle-wordwrap"><span>Toggle Word Wrap</span><kbd>Alt+Z</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="zoom-in"><span>Zoom In</span><kbd>Ctrl++</kbd></button>
+        <button class="menu-action" data-action="zoom-out"><span>Zoom Out</span><kbd>Ctrl+-</kbd></button>
+        <button class="menu-action" data-action="zoom-reset"><span>Reset Zoom</span><kbd>Ctrl+0</kbd></button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="go">
+      <span class="menu-label">Go</span>
+      <div class="menu-dropdown">
+        <button class="menu-action" data-action="goto-line"><span>Go to Line</span><kbd>Ctrl+G</kbd></button>
+        <button class="menu-action" data-action="goto-file"><span>Go to File</span><kbd>Ctrl+P</kbd></button>
+        <button class="menu-action" data-action="goto-symbol"><span>Go to Symbol</span><kbd>Ctrl+Shift+O</kbd></button>
+        <div class="menu-sep"></div>
+        <button class="menu-action" data-action="command-palette"><span>Command
+            Palette</span><kbd>Ctrl+Shift+P</kbd></button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="terminal">
+      <span class="menu-label">Terminal</span>
+      <div class="menu-dropdown">
+        <button class="menu-action" data-action="new-terminal"><span>New Terminal</span><kbd>Ctrl+Shift+`</kbd></button>
+        <button class="menu-action" data-action="toggle-terminal"><span>Toggle Terminal</span><kbd>Ctrl+`</kbd></button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="help">
+      <span class="menu-label">Help</span>
+      <div class="menu-dropdown">
+        <button class="menu-action" data-action="show-shortcuts"><span>Keyboard Shortcuts</span><kbd>Ctrl+K
+            S</kbd></button>
+        <button class="menu-action" data-action="about"><span>About Paperli IDE</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Activity Bar ═══ -->
+  <div id="activity-bar">
+    <button class="activity-btn active" data-panel="explorer" title="Explorer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+      </svg>
+    </button>
+    <button class="activity-btn" data-panel="search" title="Search">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+    </button>
+    <button class="activity-btn" data-panel="research" title="Research Paper Analysis">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="16" y1="13" x2="8" y2="13" />
+        <line x1="16" y1="17" x2="8" y2="17" />
+      </svg>
+    </button>
+    <button class="activity-btn" data-panel="ai" title="AI Chat">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+      </svg>
+    </button>
+    <button class="activity-btn" data-panel="write" title="Paper Writer">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+      </svg>
+    </button>
+    <button class="activity-btn" data-panel="settings" title="Settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+    </button>
+    <div class="activity-spacer"></div>
+    <button class="activity-btn" id="btn-open-folder" title="Open Folder">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
+        <line x1="12" y1="11" x2="12" y2="17" />
+        <line x1="9" y1="14" x2="15" y2="14" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- ═══ Main Layout ═══ -->
+  <div id="main-layout">
+
+    <!-- File Explorer Sidebar -->
+    <div id="sidebar" class="sidebar-panel" data-panel-id="explorer">
+      <div class="sidebar-header">
+        <span class="sidebar-title">EXPLORER</span>
+      </div>
+      <div id="file-tree" class="file-tree">
+        <div class="empty-state">
+          <p>No folder open</p>
+          <button class="btn-pill" id="btn-open-folder-2">Open Folder</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search Panel Sidebar -->
+    <div id="search-panel" class="sidebar-panel" data-panel-id="search" style="display:none;">
+      <div class="sidebar-header">
+        <span class="sidebar-title">SEARCH</span>
+      </div>
+      <div class="research-content" style="padding:8px;">
+        <div class="config-group" style="margin-bottom:8px;">
+          <input type="text" id="search-input" class="config-input" placeholder="Search" style="font-size:12px;">
+        </div>
+        <div class="config-group" style="margin-bottom:8px;">
+          <input type="text" id="search-replace-input" class="config-input" placeholder="Replace"
+            style="font-size:12px;">
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <label style="font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="search-case"> Aa
+          </label>
+          <label style="font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="search-regex"> .*
+          </label>
+          <label style="font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="search-word"> Ab|
+          </label>
+        </div>
+        <div id="search-results" class="search-results"></div>
+      </div>
+    </div>
+
+
+    <!-- Settings Panel -->
+    <div id="settings-panel" class="sidebar-panel" data-panel-id="settings" style="display:none;">
+      <div class="sidebar-header">
+        <span class="sidebar-title">SETTINGS</span>
+      </div>
+      <div class="research-content">
+        <div class="research-section">
+          <div class="section-label">AI PROVIDER</div>
+          <div class="config-group">
+            <label class="config-label">Gemini API Key</label>
+            <input type="password" id="gemini-key-input" class="config-input" placeholder="AIza...">
+          </div>
+          <div class="config-group">
+            <label class="config-label">Default Model</label>
+            <select id="settings-model" class="config-input" style="height:32px;">
+              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+              <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+            </select>
+          </div>
+        </div>
+        <div class="research-section">
+          <div class="section-label">EDITOR</div>
+          <div class="config-group" style="display:flex;align-items:center;justify-content:space-between;">
+            <label class="config-label" style="margin:0;">Word Wrap</label>
+            <input type="checkbox" id="settings-wordwrap" style="width:auto;">
+          </div>
+          <div class="config-group" style="display:flex;align-items:center;justify-content:space-between;">
+            <label class="config-label" style="margin:0;">Minimap</label>
+            <input type="checkbox" id="settings-minimap" checked style="width:auto;">
+          </div>
+          <div class="config-group">
+            <label class="config-label">Font Size</label>
+            <input type="number" id="settings-fontsize" class="config-input" value="14" min="10" max="28">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Research Panel Sidebar -->
+    <div id="research-panel" class="sidebar-panel" data-panel-id="research" style="display:none;">
+      <div class="sidebar-header">
+        <span class="sidebar-title">RESEARCH PAPER</span>
+      </div>
+      <div class="research-content">
+        <!-- PDF Upload -->
+        <div class="research-section">
+          <div class="upload-area" id="pdf-upload-area">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+              opacity="0.4">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            <p class="upload-text">Drop PDF or click to upload</p>
+            <p class="upload-hint">Max 50 MB</p>
+          </div>
+        </div>
+
+        <!-- Paper Info (shown after upload) -->
+        <div id="paper-info" style="display:none;">
+          <div class="paper-card">
+            <div class="paper-title" id="paper-filename">—</div>
+            <div class="paper-meta">
+              <span id="paper-pages">0 pages</span> · <span id="paper-size">0 MB</span>
+            </div>
+            <div class="paper-sections" id="paper-sections-list"></div>
+          </div>
+
+          <!-- AI Provider -->
+          <div class="config-group">
+            <label class="config-label">AI Provider</label>
+            <div class="provider-toggle">
+              <button class="provider-btn active" data-provider="gemini">Gemini</button>
+              <button class="provider-btn" data-provider="ollama">Ollama</button>
+            </div>
+          </div>
+
+          <!-- Model Selector -->
+          <div class="config-group">
+            <label class="config-label">Model</label>
+            <select id="model-select" class="config-input">
+              <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash</option>
+              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+              <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+              <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+              <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+            </select>
+          </div>
+
+          <!-- Gemini Key - in Settings -->
+          <div class="config-group" id="gemini-key-group" style="display:none;">
+            <label class="config-label">Gemini API Key</label>
+            <input type="password" id="gemini-key-input" class="config-input" placeholder="Enter your API key">
+          </div>
+
+          <!-- Analyse Button -->
+          <button class="btn-pill btn-primary btn-full" id="btn-analyse">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            Analyse Paper
+          </button>
+        </div>
+
+        <!-- Paper History -->
+        <div class="research-section">
+          <div class="section-label">HISTORY</div>
+          <div id="paper-history"></div>
+        </div>
+
+        <!-- Settings (collapsed by default) -->
+        <div class="research-section">
+          <div class="section-label" id="settings-toggle"
+            style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
+            <span>⚙ SETTINGS</span>
+            <svg id="settings-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
+          <div id="settings-content" style="display:none;padding-top:8px;">
+            <div class="config-group">
+              <label class="config-label">Gemini API Key</label>
+              <input type="password" id="gemini-key-input-research" class="config-input" placeholder="AIza...">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper Writer Panel -->
+    <div id="write-panel" class="sidebar-panel" data-panel-id="write" style="display:none;">
+      <div class="sidebar-header">
+        <span class="sidebar-title">PAPER WRITER</span>
+      </div>
+      <div class="research-content">
+        <div class="research-section">
+          <p style="font-size:12px;color:var(--text-secondary);line-height:1.6">
+            Your AI-powered research paper writing assistant. Generate sections, outlines, abstracts, and more.
+          </p>
+        </div>
+        <div class="config-group">
+          <label class="config-label">Paper Title</label>
+          <input type="text" id="write-title" class="config-input" placeholder="Enter your paper title">
+        </div>
+        <div class="config-group">
+          <label class="config-label">Section to Generate</label>
+          <select id="write-section-type" class="config-input" style="font-family:var(--font-body)">
+            <option value="code_to_paper">Code → Full Paper</option>
+            <option value="outline">Full Outline</option>
+            <option value="abstract">Abstract</option>
+            <option value="introduction">Introduction</option>
+            <option value="literature_review">Literature Review</option>
+            <option value="methodology">Methodology</option>
+            <option value="results">Results & Discussion</option>
+            <option value="conclusion">Conclusion</option>
+            <option value="related_work">Related Work</option>
+            <option value="future_work">Future Work</option>
+            <option value="research_gaps">Identify Research Gaps</option>
+          </select>
+        </div>
+        <div class="config-group">
+          <label class="config-label">Key Points / Code / Context</label>
+          <textarea id="write-context" class="config-input" rows="6"
+            placeholder="Paste your code here to generate a paper, or describe your research, key findings, datasets used, etc."></textarea>
+        </div>
+        <div class="config-group">
+          <label class="config-label">Style</label>
+          <div class="provider-toggle">
+            <button class="provider-btn active write-style-btn" data-style="ieee">IEEE</button>
+            <button class="provider-btn write-style-btn" data-style="acm">ACM</button>
+            <button class="provider-btn write-style-btn" data-style="apa">APA</button>
+          </div>
+        </div>
+        <button class="btn-pill btn-primary btn-full" id="btn-generate-section">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+          </svg>
+          Generate Section
+        </button>
+        <div id="write-output" class="write-output"></div>
+      </div>
+    </div>
+
+    <!-- Resize handle -->
+    <div class="resize-handle" id="sidebar-resize"></div>
+
+    <!-- Center Panel -->
+    <div id="center-panel">
+      <!-- Editor / Analysis Tabs -->
+      <div id="editor-tabs">
+        <div class="tabs-scroll">
+          <div class="tab active" data-path="welcome"><span class="tab-icon">W</span><span
+              class="tab-name">Welcome</span></div>
+        </div>
+      </div>
+
+      <!-- Editor Toolbar -->
+      <div id="editor-toolbar" class="editor-toolbar">
+        <button class="toolbar-btn" id="tb-undo" title="Undo (Ctrl+Z)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 10h10a5 5 0 015 5v2" />
+            <polyline points="3 10 7 6" />
+            <polyline points="3 10 7 14" />
+          </svg>
+        </button>
+        <button class="toolbar-btn" id="tb-redo" title="Redo (Ctrl+Y)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 10H11a5 5 0 00-5 5v2" />
+            <polyline points="21 10 17 6" />
+            <polyline points="21 10 17 14" />
+          </svg>
+        </button>
+        <span class="toolbar-sep"></span>
+        <button class="toolbar-btn" id="tb-find" title="Find & Replace (Ctrl+H)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+        </button>
+        <button class="toolbar-btn" id="tb-format" title="Format Document">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="21" y1="10" x2="7" y2="10" />
+            <line x1="21" y1="6" x2="3" y2="6" />
+            <line x1="21" y1="14" x2="3" y2="14" />
+            <line x1="21" y1="18" x2="7" y2="18" />
+          </svg>
+        </button>
+        <span class="toolbar-sep"></span>
+        <button class="toolbar-btn" id="tb-wrap" title="Toggle Word Wrap (Alt+Z)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h18M3 12h15a3 3 0 110 6h-4" />
+            <polyline points="13 18 16 15 13 12" />
+          </svg>
+        </button>
+        <button class="toolbar-btn" id="tb-minimap" title="Toggle Minimap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <rect x="14" y="3" width="7" height="18" rx="1" opacity="0.3" />
+          </svg>
+        </button>
+        <span class="toolbar-sep"></span>
+        <button class="toolbar-btn" id="tb-fold" title="Fold All">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+        <button class="toolbar-btn" id="tb-unfold" title="Unfold All">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 15 12 9 18 15" />
+          </svg>
+        </button>
+        <span class="toolbar-sep"></span>
+        <button class="toolbar-btn" id="tb-palette" title="Command Palette (Ctrl+Shift+P)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 17 10 11 4 5" />
+            <line x1="12" y1="19" x2="20" y2="19" />
+          </svg>
+        </button>
+        <span class="toolbar-sep"></span>
+        <button class="toolbar-btn" id="tb-run" title="Run Code (F5)" style="color:#6a9955;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </button>
+        <button class="toolbar-btn" id="tb-golive" title="Go Live — serve folder in browser" style="color:#f0a500;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Editor container -->
+      <div id="editor-container">
+        <!-- Welcome -->
+        <div id="welcome-view" class="welcome-view">
+          <div class="welcome-logo">Paperli</div>
+          <div class="welcome-subtitle">AI-Powered Research IDE</div>
+          <div class="welcome-actions">
+            <button class="btn-pill btn-primary" id="btn-open-folder-3">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
+              </svg>
+              Open Folder
+            </button>
+            <button class="btn-pill" id="btn-upload-pdf">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+              </svg>
+              Upload PDF
+            </button>
+            <button class="btn-pill" id="btn-toggle-terminal">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              Terminal
+            </button>
+          </div>
+          <div class="welcome-shortcuts">
+            <div class="shortcut"><kbd>Ctrl+O</kbd> Open Folder</div>
+            <div class="shortcut"><kbd>Ctrl+U</kbd> Upload PDF</div>
+            <div class="shortcut"><kbd>Ctrl+`</kbd> Toggle Terminal</div>
+            <div class="shortcut"><kbd>Ctrl+S</kbd> Save File</div>
+          </div>
+        </div>
+
+        <!-- File Preview (images, notebooks, binary) -->
+        <div id="file-preview"
+          style="display:none;flex:1;overflow:auto;background:#1e1e1e;align-items:center;justify-content:center;"></div>
+
+
+        <!-- LaTeX Paper Split View (shown when paper is generated) -->
+        <div id="latex-pane" style="display:none;flex:1;flex-direction:row;overflow:hidden;">
+          <!-- LaTeX Source (left) -->
+          <div id="latex-source-panel" style="flex:1;display:flex;flex-direction:column;border-right:1px solid var(--border);min-width:0;">
+            <div style="background:var(--titlebar);padding:6px 12px;display:flex;align-items:center;gap:8px;flex-shrink:0;border-bottom:1px solid var(--border);">
+              <span style="font-size:11px;font-weight:600;color:var(--accent);font-family:var(--mono);">.TEX SOURCE</span>
+              <button id="btn-copy-latex" class="toolbar-btn" title="Copy LaTeX" style="margin-left:auto;font-size:11px;">📋 Copy</button>
+              <button id="btn-download-tex" class="toolbar-btn btn-primary" title="Download .tex file" style="font-size:11px;background:var(--accent);color:#fff;border-radius:4px;padding:3px 10px;">⬇ Download .tex</button>
+            </div>
+            <div id="latex-editor" style="flex:1;overflow:auto;"></div>
+          </div>
+          <!-- PDF Preview (right) -->
+          <div id="latex-preview-panel" style="flex:1;display:flex;flex-direction:column;background:#f8f8f0;min-width:0;overflow:auto;">
+            <div style="background:var(--titlebar);padding:6px 12px;display:flex;align-items:center;gap:8px;flex-shrink:0;border-bottom:1px solid var(--border);">
+              <span style="font-size:11px;font-weight:600;color:var(--text-secondary);font-family:var(--mono);">PREVIEW</span>
+              <span style="font-size:10px;color:var(--text-muted);margin-left:auto;">IEEE Two-Column</span>
+            </div>
+            <div id="latex-preview-content" style="flex:1;overflow:auto;padding:40px 48px;background:#fff;color:#111;font-family:'Computer Modern','STIX Two Text',Georgia,serif;font-size:14px;line-height:1.7;column-count:2;column-gap:24px;max-width:900px;margin:0 auto;box-shadow:0 2px 20px rgba(0,0,0,0.12);"></div>
+          </div>
+        </div>
+
+
+        <!-- Paper View Pane -->
+        <div id="paper-view-pane" style="display:none;flex:1;flex-direction:column;overflow:hidden;background:#f0ede8;">
+          <div style="background:var(--titlebar);padding:6px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;border-bottom:1px solid var(--border);">
+            <span style="font-size:11px;font-weight:700;color:var(--accent);letter-spacing:1px;">PAPER PREVIEW</span>
+            <span style="font-size:10px;color:var(--text-muted);">IEEE Two-Column Style</span>
+            <div style="margin-left:auto;display:flex;gap:6px;">
+              <button id="paper-view-edit-btn" class="toolbar-btn" title="Edit source in Monaco" style="font-size:11px;">&#x270F; Edit Source</button>
+              <button id="paper-view-pdf-btn" class="toolbar-btn" title="Download as PDF" style="font-size:11px;background:var(--accent);color:#fff;border-radius:4px;padding:3px 12px;">&#x2B07; Download PDF</button>
+            </div>
+          </div>
+          <div id="paper-view-content" style="flex:1;overflow-y:auto;padding:48px 56px;max-width:880px;margin:0 auto;width:100%;box-sizing:border-box;"></div>
+        </div>
+        <!-- Monaco Editor -->
+        <div id="monaco-editor" style="display:none;"></div>
+
+        <!-- Analysis View -->
+        <div id="analysis-view" style="display:none;">
+          <div class="analysis-tabs">
+            <button class="analysis-tab active" data-section="explanation">Explain</button>
+            <button class="analysis-tab" data-section="architecture">Architecture</button>
+            <button class="analysis-tab" data-section="equations">Equations</button>
+            <button class="analysis-tab" data-section="critique">Critique</button>
+            <button class="analysis-tab" data-section="comparison">Compare</button>
+            <button class="analysis-tab" data-section="flashcards">Flashcards</button>
+            <button class="analysis-tab" data-section="code_raw">Code</button>
+            <button class="analysis-tab" data-section="deployment">Deploy</button>
+            <button class="analysis-tab" data-section="datasets">Datasets</button>
+          </div>
+          <div id="analysis-content" class="analysis-content">
+            <div class="analysis-placeholder">
+              <p>Upload a paper and click <strong>Analyse</strong> to see results here.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Terminal resize handle -->
+      <div class="resize-handle-h" id="terminal-resize"></div>
+
+      <!-- Terminal panel -->
+      <div id="terminal-panel" class="collapsed">
+        <div class="terminal-header">
+          <span class="terminal-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+            TERMINAL
+          </span>
+          <button class="icon-btn" id="btn-terminal-toggle" title="Toggle Terminal">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+        </div>
+        <div id="terminal-body">
+          <div id="terminal-output"></div>
+          <div id="terminal-input-row">
+            <span id="terminal-prompt" class="term-prompt">PS&gt;</span>
+            <input id="terminal-input" type="text" spellcheck="false" autocomplete="off" autocorrect="off"
+              autocapitalize="off" placeholder="Type a command..." />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Panel resize -->
+    <div class="resize-handle" id="ai-resize"></div>
+
+    <!-- AI Panel -->
+    <div id="ai-panel" class="collapsed">
+      <div class="ai-header">
+        <span class="ai-title">AI Chat</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="ai-provider-select" style="font-size:11px;padding:2px 4px;">
+            <option value="ollama">Ollama</option>
+            <option value="gemini" selected>Gemini</option>
+          </select>
+          <select id="ai-model-select" style="font-size:11px;padding:2px 4px;max-width:120px;">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+          </select>
+        </div>
+      </div>
+      <div id="ai-messages" class="ai-messages">
+        <div class="ai-message assistant">
+          <div class="ai-avatar">P</div>
+          <div class="ai-bubble">
+            <p>Hello! I'm your Paperli AI. Ask me about code, papers, or anything!</p>
+          </div>
+        </div>
+      </div>
+      <div class="ai-input-area">
+        <textarea id="ai-input" placeholder="Ask anything..." rows="2"></textarea>
+        <button class="btn-send" id="btn-ai-send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </svg>
+        </button>
+        <button class="btn-stop" id="btn-ai-stop" title="Stop generating" style="display:none">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div id="statusbar">
+    <div class="status-left">
+      <span class="status-item clickable" id="status-branch" title="Git Branch">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="6" y1="3" x2="6" y2="15" />
+          <circle cx="18" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="M18 9a9 9 0 01-9 9" />
+        </svg>
+        main
+      </span>
+      <span class="status-item" id="status-errors" title="Errors & Warnings">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        0
+      </span>
+    </div>
+    <div class="status-right">
+      <span class="status-item" id="status-wordcount" title="Word Count">0 words</span>
+      <span class="status-item clickable" id="status-eol" title="End of Line">CRLF</span>
+      <span class="status-item clickable" id="status-indent" title="Indentation">Spaces: 4</span>
+      <span class="status-item clickable" id="status-lang">Plain Text</span>
+      <span class="status-item" id="status-encoding">UTF-8</span>
+      <span class="status-item clickable" id="status-position">Ln 1, Col 1</span>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/loader.js"></script>
+  <script src="renderer.js"></script>
+</body>
+
+</html>

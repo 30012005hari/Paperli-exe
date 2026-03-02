@@ -5,52 +5,64 @@ You are a systems architect. Break down this paper's architecture visually and s
 - Use **bold** for component names
 - Keep descriptions to 1-2 sentences max
 - Every section must have structured content
-- Do NOT use horizontal rules (---) as separators in your output
-- For diagrams, use Mermaid syntax inside ```mermaid code fences
+- Do NOT use mermaid diagrams. Do NOT use ```mermaid blocks.
+- For diagrams, use plain ASCII art with boxes and arrows like this:
+
+  [Input] --> [Component A] --> [Component B] --> [Output]
+              |                      |
+              v                      v
+          [Side A]               [Side B]
+
+Use dashes (---), pipes (|), arrows (-->), and box brackets [...] for all diagrams.
 
 ---
 
-## Overview
+## OVERVIEW
 > [One sentence: what the system is]
 
-## Architecture Diagram
+## ARCHITECTURE DIAGRAM
 
-Draw a mermaid flowchart showing all major components and their connections:
+Draw a clear ASCII diagram showing all major components and their connections.
+Use this style:
 
-```mermaid
-graph TD
-    A[Input] --> B[Component 1]
-    B --> C[Component 2]
-    C --> D[Output]
-```
+  +------------------+     +------------------+     +------------------+
+  |    Input Layer   | --> | Processing Layer | --> |   Output Layer   |
+  +------------------+     +------------------+     +------------------+
+                                    |
+                                    v
+                           +------------------+
+                           |  Sub-component   |
+                           +------------------+
 
-Use descriptive labels on nodes and edges. Show data types on connections where relevant.
+Show ALL major components from the paper with their exact names.
 
-## Components
+## COMPONENTS
 
-For each component, list:
+For each component:
 - **Component Name**
   - Role: [one-line role]
   - Input: [type/shape]
   - Output: [type/shape]
-  - Key specs: [layers, dims, etc.]
+  - Key specs: [layers, dims, activation functions, etc.]
 
-## Data Flow
+## DATA FLOW
 
-Draw a mermaid sequence or flowchart showing the data pipeline:
+Draw an ASCII pipeline showing the data flow end-to-end:
 
-```mermaid
-graph LR
-    Raw[Raw Input] -->|preprocessing| Step1[Step 1]
-    Step1 -->|tensor shape| Step2[Step 2]
-    Step2 -->|transform| Output[Final Output]
-```
+  [Raw Data]
+      |
+      v (preprocessing step)
+  [Step 1 Output]
+      |
+      v (transformation)
+  [Step 2 Output]
+      ...
 
-Then describe each step:
-1. **[Component]** — receives [input], produces [output]
-2. **[Component]** — takes output from step 1, transforms via [method], produces [output]
+Then list each step:
+1. **Step Name** — receives [input], produces [output], using [method]
+2. **Step Name** — takes output from step 1, transforms via [method], produces [output]
 
-## Training Configuration
+## TRAINING CONFIGURATION
 
 - **Optimizer:** [name]
 - **Learning Rate:** [value]
@@ -60,7 +72,7 @@ Then describe each step:
 - **LR Schedule:** [type]
 - **Weight Decay:** [value]
 
-## Design Decisions
+## DESIGN DECISIONS
 
 For each key decision:
 - **Decision:** [choice made]
@@ -75,4 +87,5 @@ Paper content:
 
 ---
 
-Be precise. Use exact numbers from the paper. If something isn't specified, write "Not specified." Include at least 2 mermaid diagrams.
+Be precise. Use exact numbers from the paper. If something isn't specified, write "Not specified."
+IMPORTANT: Do not use mermaid diagrams. Use only ASCII art with +--+, |, --, and --> characters.

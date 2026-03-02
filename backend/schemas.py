@@ -56,14 +56,12 @@ class PaperUploadResponse(BaseModel):
 
 class AnalyseRequest(BaseModel):
     """Parameters for running an analysis."""
-    model: str = "gemini-2.0-flash"
+    model: str = "gemini-2.5-flash"
     provider: str = "gemini"  # "ollama" or "gemini"
     detail_level: str = "Balanced"
     gemini_key: Optional[str] = None
 
-    # Derived temperature from detail level
-    @property
-    def temperature(self) -> float:
+    def get_temperature(self) -> float:
         return {
             "Concise": 0.1,
             "Balanced": 0.4,
@@ -116,13 +114,12 @@ class AnalysisDetail(BaseModel):
 class ChatRequest(BaseModel):
     """A user question about a paper."""
     question: str
-    model: str = "gemini-2.0-flash"
+    model: str = "gemini-2.5-flash"
     provider: str = "gemini"
     detail_level: str = "Balanced"
     gemini_key: Optional[str] = None
 
-    @property
-    def temperature(self) -> float:
+    def get_temperature(self) -> float:
         return {
             "Concise": 0.1,
             "Balanced": 0.4,

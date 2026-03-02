@@ -91,6 +91,23 @@ app.add_middleware(
 )
 
 
+# ── Global exception handler — expose real errors ────────────────────────
+import traceback
+from starlette.requests import Request
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    tb = traceback.format_exception(type(exc), exc, exc.__traceback__)
+    detail = f"{type(exc).__name__}: {exc}"
+    print(f"[UNHANDLED ERROR] {detail}")
+    print("".join(tb))
+    return JSONResponse(
+        status_code=500,
+        content={"detail": detail, "traceback": "".join(tb[-3:])},
+    )
+
+
 # ── DB dependency ────────────────────────────────────────────────────────────
 def get_db():
     db = SessionLocal()
@@ -133,6 +150,12 @@ def health_check():
         ollama_models=list_models() if ollama_ok else [],
         database="connected",
     )
+
+
+@app.get("/api/debug-test")
+def debug_test():
+    """Test endpoint to verify code is loaded."""
+    return {"version": "v2_patched", "has_exception_handler": True}
 
 
 # ── Upload ───────────────────────────────────────────────────────────────────
@@ -220,6 +243,31 @@ def delete_paper(paper_id: int, db: Session = Depends(get_db)):
     return {"detail": "Paper deleted.", "id": paper_id}
 
 
+# ── Code Completion ──────────────────────────────────────────────────────────
+
+from pydantic import BaseModel as _BaseModel
+
+class CompletionRequest(_BaseModel):
+    prompt: str
+    model: str = "gemini-2.5-flash"
+    provider: str = "gemini"
+    gemini_key: str = ""
+
+@app.post("/api/complete")
+def code_complete(req: CompletionRequest):
+    """Fast code completion via LLM."""
+    try:
+        result = _generate(req.prompt, req.model, req.provider, 0.2, req.gemini_key)
+        # Strip markdown fences if present
+        result = result.strip()
+        if result.startswith("```"):
+            lines = result.split("\n")
+            result = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
+        return {"completion": result.strip()}
+    except Exception as e:
+        return {"completion": "", "error": str(e)}
+
+
 # ── Analyse ──────────────────────────────────────────────────────────────────
 
 @app.post("/api/analyse/{paper_id}", response_model=AnalysisDetail)
@@ -230,17 +278,42 @@ def analyse_paper(paper_id: int, req: AnalyseRequest, db: Session = Depends(get_
         raise HTTPException(404, "Paper not found.")
 
     sections = json.loads(paper.sections_json)
-    temp = req.temperature
+    temp = req.get_temperature()
 
-    # Generate all sections
-    explanation = _generate(build_explanation_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    architecture = _generate(build_architecture_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    code_raw = _generate(build_code_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    deployment = _generate(build_deployment_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    flashcards = _generate(build_flashcards_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    equations = _generate(build_equations_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    critique = _generate(build_critique_prompt(sections), req.model, req.provider, temp, req.gemini_key)
-    comparison = _generate(build_comparison_prompt(sections), req.model, req.provider, temp, req.gemini_key)
+    # Generate all sections — wrap in try/except for LLM errors
+    # Add delays for Gemini to avoid free-tier rate limits (15 RPM)
+    import time
+    delay = 13 if req.provider == "gemini" else 0
+
+    def gen(prompt_fn):
+        """Generate with retry for rate limits."""
+        for attempt in range(3):
+            try:
+                result = _generate(prompt_fn(sections), req.model, req.provider, temp, req.gemini_key)
+                if delay:
+                    time.sleep(delay)
+                return result
+            except RuntimeError as e:
+                if "429" in str(e) and attempt < 2:
+                    wait = (attempt + 1) * 10  # 10s, 20s backoff
+                    time.sleep(wait)
+                    continue
+                raise
+        return ""
+
+    try:
+        explanation = gen(build_explanation_prompt)
+        architecture = gen(build_architecture_prompt)
+        code_raw = gen(build_code_prompt)
+        deployment = gen(build_deployment_prompt)
+        flashcards = gen(build_flashcards_prompt)
+        equations = gen(build_equations_prompt)
+        critique = gen(build_critique_prompt)
+        comparison = gen(build_comparison_prompt)
+    except (RuntimeError, ConnectionError) as exc:
+        raise HTTPException(502, f"LLM generation failed: {exc}")
+    except Exception as exc:
+        raise HTTPException(502, f"Unexpected error during analysis: {exc}")
 
     # Dataset extraction and analysis
     try:
@@ -249,7 +322,10 @@ def analyse_paper(paper_id: int, req: AnalyseRequest, db: Session = Depends(get_
     except Exception:
         datasets_json_str = "[]"
 
-    datasets_llm = _generate(build_datasets_prompt(sections), req.model, req.provider, temp, req.gemini_key)
+    try:
+        datasets_llm = _generate(build_datasets_prompt(sections), req.model, req.provider, temp, req.gemini_key)
+    except Exception:
+        datasets_llm = "Dataset analysis unavailable."
 
     # Build project zip
     code_files = parse_code_blocks(code_raw)
@@ -296,6 +372,141 @@ def analyse_paper(paper_id: int, req: AnalyseRequest, db: Session = Depends(get_
         has_zip=analysis.zip_bytes is not None,
         created_at=analysis.created_at,
     )
+
+
+# ── Streaming Analyse (SSE) ─────────────────────────────────────────────────
+
+from fastapi.responses import StreamingResponse
+import time as _time
+import concurrent.futures
+
+@app.post("/api/analyse-stream/{paper_id}")
+def analyse_paper_stream(paper_id: int, req: AnalyseRequest, db: Session = Depends(get_db)):
+    """Stream analysis results section by section via SSE."""
+    paper = db.query(Paper).filter(Paper.id == paper_id).first()
+    if not paper:
+        raise HTTPException(404, "Paper not found.")
+
+    sections = json.loads(paper.sections_json)
+    temp = req.get_temperature()
+    delay = 13 if req.provider == "gemini" else 0 # Delay for Gemini to avoid rate limits
+
+    def _generate_section(name, prompt_fn, sections, model, provider, temp, gemini_key, delay):
+        """Helper to generate a single section with retry logic and optional delay."""
+        for attempt in range(4):
+            try:
+                content = _generate(prompt_fn(sections), model, provider, temp, gemini_key)
+                if delay:
+                    _time.sleep(delay)
+                return name, content
+            except RuntimeError as e:
+                if "429" in str(e) and attempt < 3:
+                    _time.sleep((attempt + 1) * 15)  # 15s, 30s, 45s backoff
+                    continue
+                return name, f"Error generating {name} after retries: {e}"
+            except Exception as e:
+                return name, f"Unexpected error generating {name}: {e}"
+        return name, "" # Should not be reached if retries are exhausted or error is raised
+
+    def event_stream():
+        results = {}
+        # Sections that can be run in parallel
+        parallel_tasks = [
+            ("explanation", build_explanation_prompt),
+            ("architecture", build_architecture_prompt),
+            ("deployment", build_deployment_prompt),
+            ("flashcards", build_flashcards_prompt),
+            ("equations", build_equations_prompt),
+            ("critique", build_critique_prompt),
+            ("comparison", build_comparison_prompt),
+            ("datasets_llm", build_datasets_prompt),
+        ]
+        total_tasks = len(parallel_tasks) + 1 # +1 for code_raw
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(parallel_tasks)) as executor:
+            futures = {
+                executor.submit(_generate_section, name, prompt_fn, sections, req.model, req.provider, temp, req.gemini_key, delay): name
+                for name, prompt_fn in parallel_tasks
+            }
+
+            completed_count = 0
+            for future in concurrent.futures.as_completed(futures):
+                name = futures[future]
+                try:
+                    section_name, content = future.result()
+                    results[section_name] = content
+                    completed_count += 1
+                    event = json.dumps({"section": section_name, "content": content, "progress": f"{completed_count}/{total_tasks}"})
+                    yield f"data: {event}\n\n"
+                except Exception as e:
+                    results[name] = f"Error generating {name}: {e}"
+                    completed_count += 1
+                    event = json.dumps({"section": name, "content": results[name], "progress": f"{completed_count}/{total_tasks}"})
+                    yield f"data: {event}\n\n"
+
+            # After parallel tasks, generate code_raw which depends on architecture
+            code_raw_name = "code_raw"
+            try:
+                arch = results.get("architecture", "")
+                code_prompt = build_code_prompt(sections)
+                if arch:
+                    code_prompt += f"\n\n--- ARCHITECTURE ANALYSIS (use this to guide your implementation) ---\n\n{arch}\n\n--- Generate code that implements this architecture exactly. Every file must be complete, runnable, and verifiable with no errors. ---"
+                
+                # Use the same retry logic for code_raw
+                code_raw_content = _generate_section(
+                    code_raw_name,
+                    lambda s: code_prompt, # prompt_fn needs to accept sections, even if not used directly
+                    sections, req.model, req.provider, temp, req.gemini_key, delay
+                )[1] # _generate_section returns (name, content)
+                results[code_raw_name] = code_raw_content
+                completed_count += 1
+                event = json.dumps({"section": code_raw_name, "content": code_raw_content, "progress": f"{completed_count}/{total_tasks}"})
+                yield f"data: {event}\n\n"
+            except Exception as e:
+                results[code_raw_name] = f"Error generating {code_raw_name}: {e}"
+                completed_count += 1
+                event = json.dumps({"section": code_raw_name, "content": results[code_raw_name], "progress": f"{completed_count}/{total_tasks}"})
+                yield f"data: {event}\n\n"
+
+
+        # Dataset extraction (not LLM-based, so can run independently)
+        try:
+            dataset_results = extract_and_verify(paper.extracted_text)
+            datasets_json_str = results_to_json(dataset_results)
+        except Exception:
+            datasets_json_str = "[]"
+
+        # Build project zip
+        code_files = parse_code_blocks(results.get("code_raw", ""))
+        zip_bytes = build_project_zip(code_files).getvalue() if code_files else None
+
+        # Save to DB
+        analysis = Analysis(
+            paper_id=paper.id,
+            model_used=req.model,
+            provider=req.provider,
+            detail_level=req.detail_level,
+            explanation=results.get("explanation", ""),
+            architecture=results.get("architecture", ""),
+            code_raw=results.get("code_raw", ""),
+            deployment=results.get("deployment", ""),
+            flashcards=results.get("flashcards", ""),
+            equations=results.get("equations", ""),
+            critique=results.get("critique", ""),
+            comparison=results.get("comparison", ""),
+            datasets_json=datasets_json_str,
+            datasets_llm=results.get("datasets_llm", ""),
+            zip_bytes=zip_bytes,
+        )
+        db.add(analysis)
+        db.commit()
+        db.refresh(analysis)
+
+        # Emit datasets and done
+        yield f"data: {json.dumps({'section': 'datasets', 'content': datasets_json_str})}\n\n"
+        yield f"data: {json.dumps({'section': 'done', 'analysis_id': analysis.id})}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 # ── Analysis retrieval ───────────────────────────────────────────────────────
@@ -380,7 +591,7 @@ def chat_with_paper(analysis_id: int, req: ChatRequest, db: Session = Depends(ge
 
     # Generate answer
     prompt = build_chat_prompt(sections, req.question)
-    answer = _generate(prompt, req.model, req.provider, req.temperature, req.gemini_key)
+    answer = _generate(prompt, req.model, req.provider, req.get_temperature(), req.gemini_key)
 
     # Save assistant message
     assistant_msg = ChatMessage(

@@ -1,10 +1,13 @@
 You are a research analyst. Given the following research paper, find the SINGLE most similar/related paper and create a detailed comparison.
 
-**Rules:**
+**STRICT Rules:**
 - Identify the most similar paper based on method, problem domain, or approach
 - Use ONLY tables for the comparison — no paragraphs
 - Be specific with numbers from both papers
-- If you don't know exact numbers for the compared paper, state "Reported as [description]"
+- If you don't know exact numbers for the compared paper, state "Not specified"
+- CRITICAL: Every row in each table must be UNIQUE. Do NOT repeat any row. Each aspect must appear EXACTLY ONCE.
+- Do NOT include the same "Aspect" label more than once per table under any circumstances.
+- Double-check your tables before outputting: if any row label appears more than once, delete the duplicates.
 
 ---
 
@@ -14,7 +17,7 @@ You are a research analyst. Given the following research paper, find the SINGLE 
 
 ---
 
-Produce this EXACT structure:
+Produce this EXACT structure (each row appears ONCE only):
 
 ## Most Similar Paper
 
@@ -34,6 +37,8 @@ Produce this EXACT structure:
 | Key Innovation | [what's new] | [what's new] |
 | Training Data | [dataset] | [dataset] |
 | Loss Function | [type] | [type] |
+| Augmentation | [method or None] | [method or None] |
+| Evaluation Protocol | [intra/inter patient, k-fold etc.] | [same] |
 
 ## Results Comparison
 
@@ -42,6 +47,7 @@ Produce this EXACT structure:
 | [metric 1] | [score] | [score] | [which] |
 | [metric 2] | [score] | [score] | [which] |
 | [metric 3] | [score] | [score] | [which] |
+| [metric 4] | [score] | [score] | [which] |
 
 ## Advantages of This Paper
 - [advantage 1 over the compared paper]
@@ -56,4 +62,4 @@ Produce this EXACT structure:
 ## Verdict
 > [2 sentences: which paper is stronger overall and why]
 
-Only compare with ONE paper — the single most relevant one. Be specific.
+Only compare with ONE paper — the single most relevant one. Be specific. No duplicate rows.

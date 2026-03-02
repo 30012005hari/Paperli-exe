@@ -1,0 +1,1 @@
+console.log('process.type:', process.type); const e = require('electron'); console.log('type:', typeof e, 'app:', typeof e.app); if (e.app) { e.app.on('ready', () => { console.log('READY!'); e.app.quit(); }); } else { console.log('app is undefined, electron is:', e); process.exit(1); }
