@@ -1,4 +1,4 @@
-"""
+r"""
 String-aware JS escape fixer.
 Only fixes bad escape sequences inside single-quoted, double-quoted, and template literal strings.
 Does NOT touch regex literals or code outside strings.
