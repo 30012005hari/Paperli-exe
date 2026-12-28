@@ -9,7 +9,11 @@ pip install pyinstaller
 
 echo.
 echo Building EXE...
-pyinstaller launcher.spec --clean
+if exist launcher.spec (
+  pyinstaller launcher.spec --clean
+) else (
+  pyinstaller --name ResearchPaperExplainer --onedir --clean launcher.py
+)
 
 echo.
 echo ============================================
